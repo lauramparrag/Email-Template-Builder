@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GlobalLink Email Builder</title>
+<style>
+  :root{
+    --blue500:#003FC7; --blue800:#03002c; --tint800:#424061;
+    --teal:#3bbfb5; --orange:#ff6600; --bluewhite:#e0e8f5;
+    --lightgray:#f2f2f2; --darkgray:#666666;
+    --ink:#03002c; --paper:#ffffff; --line:#e4e7ee;
+    --mono: "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:var(--sans);background:#f4f6fb;color:var(--ink);}
+  .app{display:flex;min-height:100vh;}
+
+  .rail{width:230px;flex:none;background:var(--blue800);color:#fff;padding:28px 20px;display:flex;flex-direction:column;}
+  .rail h1{font-size:15px;margin:0 0 2px 0;font-weight:700;letter-spacing:.02em;}
+  .rail .sub{font-size:11px;color:#9c9ac0;margin:0 0 28px 0;}
+  .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;}
+  .steps li{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:8px;font-size:13px;color:#b9b8d6;cursor:pointer;transition:background .15s;}
+  .steps li:hover{background:rgba(255,255,255,.06);}
+  .steps li.active{background:rgba(59,191,181,.16);color:#fff;}
+  .steps li .dot{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:10px;flex:none;}
+  .steps li.active .dot{background:var(--teal);color:#03002c;font-weight:700;}
+  .steps li.done .dot{background:var(--teal);color:#03002c;}
+  .rail-foot{margin-top:auto;padding-top:24px;font-size:11px;color:#8987ac;}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .topbar{padding:20px 36px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:space-between;}
+  .topbar h2{margin:0;font-size:18px;}
+  .topbar p{margin:2px 0 0 0;font-size:13px;color:#666;}
+  .badge{font-size:11px;font-weight:700;color:var(--blue500);background:var(--bluewhite);padding:5px 10px;border-radius:20px;letter-spacing:.02em;}
+
+  .panel{flex:1;padding:32px 36px;overflow:auto;}
+  .panel section{display:none;}
+  .panel section.active{display:block;animation:fade .2s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:16px;}
+  .card h3{margin:0 0 4px 0;font-size:14px;}
+  .card .hint{font-size:12.5px;color:#777;margin:0 0 16px 0;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  label{display:block;font-size:12px;font-weight:600;color:#444;margin:0 0 6px 0;}
+  input[type=text], input[type=url], textarea{
+    width:100%;padding:9px 11px;border:1px solid #d7dae2;border-radius:8px;font-size:13px;font-family:var(--sans);
+    margin-bottom:14px;color:var(--ink);background:#fbfbfd;
+  }
+  textarea{resize:vertical;min-height:64px;}
+  input:focus, textarea:focus{outline:2px solid var(--blue500);outline-offset:1px;background:#fff;}
+
+  .tiles{display:flex;gap:12px;flex-wrap:wrap;}
+  .tile{border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;cursor:pointer;font-size:13px;font-weight:600;min-width:120px;transition:.12s;text-align:center;}
+  .tile:hover{border-color:var(--blue500);}
+  .tile.selected{border-color:var(--blue500);background:var(--bluewhite);color:var(--blue500);}
+  .tile.disabled{opacity:.4;cursor:not-allowed;}
+  .tile.disabled:hover{border-color:var(--line);}
+  .tile small{display:block;font-weight:400;color:#888;margin-top:2px;}
+  .tile.sm{padding:9px 14px;min-width:0;font-size:12.5px;}
+
+  /* section accordion */
+  .sec-card{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden;}
+  .sec-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;}
+  .sec-head .lbl{font-size:13.5px;font-weight:700;}
+  .sec-head .lbl small{display:block;font-weight:400;color:#888;font-size:11.5px;margin-top:2px;}
+  .switch{position:relative;width:40px;height:22px;flex:none;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:#d7dae2;border-radius:20px;cursor:pointer;transition:.15s;}
+  .slider:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;}
+  .switch input:checked + .slider{background:var(--blue500);}
+  .switch input:checked + .slider:before{transform:translateX(18px);}
+  .switch input:disabled + .slider{background:var(--teal);cursor:not-allowed;}
+  .sec-config{border-top:1px solid var(--line);padding:18px 20px 20px 20px;background:#fbfcfe;}
+  .sec-config h4{margin:0 0 8px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:#8a8fa3;}
+  .sec-config .row{margin-bottom:16px;}
+  .sec-config .row:last-child{margin-bottom:0;}
+  .align-pair{display:flex;align-items:center;justify-content:space-between;padding:8px 0;}
+  .align-pair .name{font-size:12.5px;font-weight:600;color:#444;}
+  .tip{font-size:11.5px;color:#8a6d2a;background:#fff6e5;border:1px solid #f0dfb0;border-radius:8px;padding:8px 12px;margin-top:10px;}
+
+  .wireframes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;}
+  .wf{border:1.5px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;text-align:center;}
+  .wf:hover{border-color:var(--blue500);}
+  .wf.selected{border-color:var(--blue500);background:var(--bluewhite);}
+  .wf svg{width:100%;height:auto;display:block;margin-bottom:8px;}
+  .wf .wf-label{font-size:11.5px;font-weight:600;color:#444;}
+
+  .repeat-item{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;position:relative;background:#fafbfd;}
+  .repeat-item .rm{position:absolute;top:8px;right:10px;font-size:11px;color:#c00;cursor:pointer;background:none;border:none;}
+  .add-btn{font-size:12.5px;font-weight:700;color:var(--blue500);background:var(--bluewhite);border:none;border-radius:7px;padding:8px 14px;cursor:pointer;}
+  .add-btn:hover{filter:brightness(0.97);}
+
+  .footbar{display:flex;justify-content:space-between;padding:16px 36px;border-top:1px solid var(--line);background:#fff;}
+  .btn{border:none;border-radius:8px;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--sans);}
+  .btn.primary{background:var(--blue500);color:#fff;}
+  .btn.primary:hover{background:#0034a8;}
+  .btn.ghost{background:none;color:#666;border:1px solid var(--line);}
+  .btn.ghost:hover{background:#f4f6fb;}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+
+  .export-notice{font-size:12.5px;color:#8a6d2a;background:#fff6e5;border:1px solid #f0dfb0;border-radius:8px;padding:10px 14px;margin-bottom:14px;}
+  .export-wrap{display:grid;grid-template-columns:1fr 1fr;gap:20px;height:calc(100vh - 258px);}
+  .code-box{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;}
+  .code-box .cb-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#fafbfd;}
+  .code-box .cb-head span{font-size:12px;font-weight:700;color:#444;}
+  textarea#htmlOut{flex:1;border:none;font-family:var(--mono);font-size:11.5px;padding:16px;resize:none;color:#333;line-height:1.5;}
+  iframe#previewFrame{flex:1;border:none;width:100%;background:#eef1f6;}
+  .copybtn{background:var(--teal);color:#03002c;border:none;border-radius:6px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;}
+  .copybtn.copied{background:var(--orange);color:#fff;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="rail">
+    <h1>GlobalLink Email Builder</h1>
+    <p class="sub">Pardot-ready HTML, no guesswork</p>
+    <ul class="steps" id="stepList"></ul>
+    <div class="rail-foot">Colors, buttons, footer &amp; spacing follow GlobalLink's locked-in brand standard automatically.</div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div><h2 id="stepTitle">Vertical</h2><p id="stepDesc">Choose which brand this email is for.</p></div>
+      <div class="badge">GlobalLink</div>
+    </div>
+
+    <div class="panel" id="panel">
+      <section data-step="0" class="active">
+        <div class="card"><h3>Vertical</h3>
+          <p class="hint">Only GlobalLink is wired up right now — the others will use this same engine once we add their assets.</p>
+          <div class="tiles" id="verticalTiles"></div>
+        </div>
+      </section>
+
+      <section data-step="1">
+        <div class="card"><h3>Email type</h3>
+          <p class="hint">Sets sensible defaults for which sections start on — you can still toggle anything in the next step.</p>
+          <div class="tiles" id="emailTypeTiles"></div>
+        </div>
+      </section>
+
+      <section data-step="2">
+        <div id="sectionAccordion"></div>
+      </section>
+
+      <section data-step="3">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+          <button class="btn ghost" id="sampleBtn" style="font-size:12px;padding:8px 14px;">Fill sample content</button>
+        </div>
+        <div id="contentForms"></div>
+      </section>
+
+      <section data-step="4">
+        <div class="export-notice">This preview is a rough approximation — spacing, fonts and button rendering can differ from client to client. Paste the HTML into Pardot and check its own preview (or send a test) for the real, final look before sending.</div>
+        <div class="export-wrap">
+          <div class="code-box">
+            <div class="cb-head"><span>Copy into Pardot</span><button class="copybtn" id="copyBtn">Copy HTML</button></div>
+            <textarea id="htmlOut" readonly></textarea>
+          </div>
+          <div class="code-box">
+            <div class="cb-head"><span>Preview (approximate)</span></div>
+            <iframe id="previewFrame"></iframe>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="footbar">
+      <button class="btn ghost" id="backBtn">Back</button>
+      <button class="btn primary" id="nextBtn">Continue</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ STATE ============ */
+const state = {
+  step: 0,
+  vertical: "globallink",
+  emailType: null,
+  sections: { logoBar:true, banner:false, hero:true, simpleCopy:false, webinar:false, feature:true, guide:false, finalCta:true },
+  heroConfig: { titleAlign:'left', introAlign:'left', ctaAlign:'left' },
+  webinarConfig: { count:1, layout:'vertical', ctaStyle:'text' },
+  featureConfig: { count:1, layout:'single', ctaStyle:'text' },
+  sectionHeadings: { webinar:{enabled:false}, feature:{enabled:false}, guide:{enabled:false} },
+  content: {
+    preheader: "",
+    banner: { imageUrl:"", linkUrl:"" },
+    hero: { eyebrow:"", h1:"", h2:"", body:"", ctaText:"", ctaLink:"" },
+    simpleCopy: { heading:"", body:"" },
+    webinarItems: [ { badge:"", title:"", body:"", bullets:["","","",""], ctaText:"", ctaLink:"" } ],
+    featureSingle: { eyebrow:"", headline:"", imageUrl:"", body:"",
+      boxes:[{title:"",body:""},{title:"",body:""},{title:"",body:""}] },
+    featureCta: { text:"", link:"" },
+    featureCards: [
+      {title:"",body:""},
+      {title:"",body:""}
+    ],
+    featureRows: [ {badge:"",headline:"",body:"",imageUrl:""} ],
+    guide: { eyebrow:"Worth Reading", title:"", body:"", imageUrl:"", ctaText:"Download the guide", ctaLink:"" },
+    finalCta: { eyebrow:"Get Started", headline:"", body:"", ctaText:"", ctaLink:"" },
+    headings: { webinar:"", feature:"", guide:"" }
+  }
+};
+
+const steps = [
+  {title:"Vertical", desc:"Choose which brand this email is for."},
+  {title:"Email type", desc:"Newsletter or regular nurture."},
+  {title:"Sections", desc:"Turn sections on and configure how each one looks."},
+  {title:"Content", desc:"Fill in the copy, links and images."},
+  {title:"Export", desc:"Copy the HTML into Pardot's email builder."}
+];
+
+/* ============ SIDEBAR ============ */
+function renderStepList(){
+  const ul = document.getElementById('stepList');
+  ul.innerHTML = steps.map((s,i)=>{
+    const cls = i===state.step ? 'active' : (i<state.step ? 'done' : '');
+    const dot = i<state.step ? '✓' : (i+1);
+    return `<li class="${cls}" data-goto="${i}"><span class="dot">${dot}</span>${s.title}</li>`;
+  }).join('');
+  ul.querySelectorAll('li').forEach(li=>{
+    li.addEventListener('click', ()=>{
+      const i = parseInt(li.dataset.goto);
+      if(i <= state.step || i===0){ state.step = i; render(); }
+    });
+  });
+}
+
+/* ============ STEP 0/1 TILES ============ */
+function renderVerticalTiles(){
+  const opts = [
+    {id:'globallink', label:'GlobalLink', enabled:true},
+    {id:'lifesci', label:'LifeSci', enabled:false},
+    {id:'corporate', label:'Corporate', enabled:false},
+    {id:'legal', label:'Legal', enabled:false}
+  ];
+  const wrap = document.getElementById('verticalTiles');
+  wrap.innerHTML = opts.map(o=>`<div class="tile ${o.id===state.vertical?'selected':''} ${!o.enabled?'disabled':''}" data-v="${o.id}">${o.label}${!o.enabled?'<small>coming soon</small>':''}</div>`).join('');
+  wrap.querySelectorAll('.tile:not(.disabled)').forEach(t=>t.addEventListener('click', ()=>{ state.vertical=t.dataset.v; renderVerticalTiles(); }));
+}
+function renderEmailTypeTiles(){
+  const opts = [
+    {id:'newsletter', label:'Newsletter', sub:'Multi-section roundup'},
+    {id:'nurture', label:'Regular nurture', sub:'Single focused message'}
+  ];
+  const wrap = document.getElementById('emailTypeTiles');
+  wrap.innerHTML = opts.map(o=>`<div class="tile ${o.id===state.emailType?'selected':''}" data-t="${o.id}">${o.label}<small>${o.sub}</small></div>`).join('');
+  wrap.querySelectorAll('.tile').forEach(t=>t.addEventListener('click', ()=>{
+    state.emailType = t.dataset.t;
+    if(state.emailType==='nurture'){ state.sections.feature=false; state.sections.guide=false; state.sections.webinar=false; }
+    else { state.sections.feature=true; }
+    renderEmailTypeTiles();
+  }));
+}
+
+/* ============ STEP 2: SECTION ACCORDION ============ */
+const sectionDefs = [
+  {key:'logoBar', label:'Logo bar', desc:'Standalone logo above the banner/hero — skip if your banner image already has one.'},
+  {key:'banner', label:'Banner', desc:'Full-width image, fluid to 100% up to 640px — same spec as GlobalLink NEXT.'},
+  {key:'hero', label:'Hero', desc:'Title, intro text and CTA button — each with its own alignment.'},
+  {key:'simpleCopy', label:'Simple copy', desc:'A plain text block. Heading is optional.'},
+  {key:'webinar', label:'Webinar', desc:'Promote one or more webinars, live or on-demand.'},
+  {key:'feature', label:'Feature / product update', desc:'Announce something — pick a layout.'},
+  {key:'guide', label:'Guide / resource shoutout', desc:'Image-left promo for a downloadable asset.'},
+  {key:'finalCta', label:'Final CTA', desc:'Closing banner before the footer.', locked:true}
+];
+
+const featureWireframesSingle = [
+  {id:'single', label:'Single feature (image + highlight boxes)', svg:`<svg viewBox="0 0 140 90"><rect x="4" y="4" width="132" height="34" rx="4" fill="#dbe4f7"/><circle cx="20" cy="15" r="4" fill="#a9c2ef"/><path d="M4 34 L28 18 L48 29 L68 12 L136 34 Z" fill="#bcd0f2"/><rect x="4" y="44" width="40" height="42" rx="3" fill="#eef1f6"/><rect x="48" y="44" width="40" height="42" rx="3" fill="#eef1f6"/><rect x="92" y="44" width="44" height="42" rx="3" fill="#eef1f6"/></svg>`}
+];
+const featureWireframesMulti = [
+  {id:'cards', label:'Card grid', svg:`<svg viewBox="0 0 140 90"><rect x="4" y="4" width="64" height="82" rx="4" fill="#eef1f6"/><rect x="72" y="4" width="64" height="82" rx="4" fill="#eef1f6"/></svg>`},
+  {id:'rows', label:'Image-left rows', svg:`<svg viewBox="0 0 140 90"><rect x="4" y="4" width="40" height="38" rx="3" fill="#dbe4f7"/><rect x="48" y="4" width="88" height="38" rx="3" fill="#eef1f6"/><rect x="4" y="48" width="40" height="38" rx="3" fill="#dbe4f7"/><rect x="48" y="48" width="88" height="38" rx="3" fill="#eef1f6"/></svg>`}
+];
+const webinarWireframes = [
+  {id:'vertical', label:'Vertical (stacked)', svg:`<svg viewBox="0 0 140 90"><rect x="4" y="4" width="40" height="8" rx="2" fill="#3bbfb5"/><rect x="4" y="18" width="132" height="10" rx="2" fill="#03002c" opacity=".7"/><rect x="4" y="34" width="132" height="34" rx="2" fill="#eef1f6"/><rect x="4" y="74" width="60" height="8" rx="2" fill="#ff6600"/></svg>`},
+  {id:'sidebyside', label:'Side-by-side', svg:`<svg viewBox="0 0 140 90"><rect x="4" y="4" width="64" height="82" rx="4" fill="#eef1f6"/><rect x="72" y="4" width="64" height="82" rx="4" fill="#eef1f6"/><rect x="10" y="10" width="30" height="10" rx="5" fill="#dbe4f7"/><rect x="78" y="10" width="30" height="10" rx="5" fill="#dbe4f7"/><rect x="10" y="66" width="52" height="12" rx="3" fill="#ff6600"/><rect x="78" y="66" width="52" height="12" rx="3" fill="#ff6600"/></svg>`}
+];
+
+function renderSectionAccordion(){
+  const wrap = document.getElementById('sectionAccordion');
+  wrap.innerHTML = sectionDefs.map(d=>{
+    const on = state.sections[d.key];
+    let config = '';
+    if(on && d.key==='hero') config = heroConfigHtml();
+    if(on && d.key==='webinar') config = webinarConfigHtml();
+    if(on && d.key==='feature') config = featureConfigHtml();
+    if(on && d.key==='guide') config = guideConfigHtml();
+    return `<div class="sec-card">
+      <div class="sec-head">
+        <div class="lbl">${d.label}<small>${d.desc}</small></div>
+        <label class="switch"><input type="checkbox" data-sec="${d.key}" ${on?'checked':''} ${d.locked?'disabled':''}><span class="slider"></span></label>
+      </div>
+      ${config ? `<div class="sec-config">${config}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  wrap.querySelectorAll('input[data-sec]').forEach(cb=>{
+    cb.addEventListener('change', ()=>{ state.sections[cb.dataset.sec]=cb.checked; renderSectionAccordion(); });
+  });
+  wireUpSectionConfigEvents();
+}
+
+function alignPair(name, path, current){
+  return `<div class="align-pair">
+    <span class="name">${name}</span>
+    <div class="tiles">
+      <div class="tile sm ${current==='left'?'selected':''}" data-align="${path}" data-val="left">Left</div>
+      <div class="tile sm ${current==='center'?'selected':''}" data-align="${path}" data-val="center">Center</div>
+    </div>
+  </div>`;
+}
+function heroConfigHtml(){
+  const hc = state.heroConfig;
+  return `<h4>Alignment</h4>
+    ${alignPair('Title', 'titleAlign', hc.titleAlign)}
+    ${alignPair('Intro text', 'introAlign', hc.introAlign)}
+    ${alignPair('CTA button', 'ctaAlign', hc.ctaAlign)}`;
+}
+function headingToggleRow(key, suggestion){
+  const cfg = state.sectionHeadings[key];
+  return `<h4>Section heading</h4>
+    <div class="row" style="display:flex;align-items:center;justify-content:space-between;">
+      <span class="name" style="font-size:12.5px;font-weight:600;color:#444;">Add a heading above this section (e.g. "${suggestion}")</span>
+      <label class="switch"><input type="checkbox" data-heading="${key}" ${cfg.enabled?'checked':''}><span class="slider"></span></label>
+    </div>`;
+}
+function webinarConfigHtml(){
+  const wc = state.webinarConfig;
+  const counts = [1,2,3];
+  const layoutOptions = wc.count>1 ? webinarWireframes : webinarWireframes.filter(w=>w.id==='vertical');
+  return `<div class="row">${headingToggleRow('webinar','Upcoming Webinars')}</div>
+    <h4>How many webinars</h4>
+    <div class="row tiles">
+      ${counts.map(n=>`<div class="tile sm ${wc.count===n?'selected':''}" data-wcount="${n}">${n}</div>`).join('')}
+    </div>
+    <h4>Layout</h4>
+    <div class="row wireframes">
+      ${layoutOptions.map(w=>`<div class="wf ${wc.layout===w.id?'selected':''}" data-wlayout="${w.id}">${w.svg}<div class="wf-label">${w.label}</div></div>`).join('')}
+    </div>
+    <h4>CTA style</h4>
+    <div class="row tiles">
+      <div class="tile sm ${wc.ctaStyle==='text'?'selected':''}" data-wcta="text">Text link</div>
+      <div class="tile sm ${wc.ctaStyle==='button'?'selected':''}" data-wcta="button">Button</div>
+    </div>
+    <div class="tip">Tip: mind the balance — if Feature or Guide already have a button, a text link here keeps the email from turning into a wall of buttons.</div>`;
+}
+function featureConfigHtml(){
+  const fc = state.featureConfig;
+  const counts = [1,2,3,4];
+  const layoutOptions = fc.count>1 ? featureWireframesMulti : featureWireframesSingle;
+  return `<div class="row">${headingToggleRow('feature','Product Updates')}</div>
+    <h4>How many items</h4>
+    <div class="row tiles">
+      ${counts.map(n=>`<div class="tile sm ${fc.count===n?'selected':''}" data-fcount="${n}">${n}</div>`).join('')}
+    </div>
+    <h4>Layout</h4>
+    <div class="row wireframes">
+      ${layoutOptions.map(w=>`<div class="wf ${fc.layout===w.id?'selected':''}" data-flayout="${w.id}">${w.svg}<div class="wf-label">${w.label}</div></div>`).join('')}
+    </div>
+    <h4>CTA style</h4>
+    <div class="row tiles">
+      <div class="tile sm ${fc.ctaStyle==='text'?'selected':''}" data-fcta="text">Text link</div>
+      <div class="tile sm ${fc.ctaStyle==='button'?'selected':''}" data-fcta="button">Button</div>
+    </div>
+    <div class="tip">One CTA lives at the bottom of the whole section — items themselves are just visual, no individual links, so this stays clean even with 4 items.</div>`;
+}
+function guideConfigHtml(){
+  return `<div class="row">${headingToggleRow('guide','Worth Reading')}</div>`;
+}
+function wireUpSectionConfigEvents(){
+  document.querySelectorAll('[data-align]').forEach(el=>{
+    el.addEventListener('click', ()=>{ state.heroConfig[el.dataset.align]=el.dataset.val; renderSectionAccordion(); });
+  });
+  document.querySelectorAll('[data-wcount]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const n = parseInt(el.dataset.wcount);
+      state.webinarConfig.count = n;
+      if(n===1) state.webinarConfig.layout='vertical';
+      while(state.content.webinarItems.length < n) state.content.webinarItems.push({badge:"",title:"",body:"",bullets:["","","",""],ctaText:"",ctaLink:""});
+      renderSectionAccordion();
+    });
+  });
+  document.querySelectorAll('[data-wlayout]').forEach(el=>{
+    el.addEventListener('click', ()=>{ state.webinarConfig.layout=el.dataset.wlayout; renderSectionAccordion(); });
+  });
+  document.querySelectorAll('[data-wcta]').forEach(el=>{
+    el.addEventListener('click', ()=>{ state.webinarConfig.ctaStyle=el.dataset.wcta; renderSectionAccordion(); });
+  });
+  document.querySelectorAll('[data-flayout]').forEach(el=>{
+    el.addEventListener('click', ()=>{ state.featureConfig.layout=el.dataset.flayout; renderSectionAccordion(); });
+  });
+  document.querySelectorAll('[data-fcount]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const n = parseInt(el.dataset.fcount);
+      state.featureConfig.count = n;
+      if(n===1) state.featureConfig.layout='single';
+      else if(state.featureConfig.layout==='single') state.featureConfig.layout='cards';
+      renderSectionAccordion();
+    });
+  });
+  document.querySelectorAll('[data-fcta]').forEach(el=>{
+    el.addEventListener('click', ()=>{ state.featureConfig.ctaStyle=el.dataset.fcta; renderSectionAccordion(); });
+  });
+  document.querySelectorAll('[data-heading]').forEach(el=>{
+    el.addEventListener('change', ()=>{ state.sectionHeadings[el.dataset.heading].enabled = el.checked; renderSectionAccordion(); });
+  });
+}
+
+/* ============ STEP 3: CONTENT FORMS ============ */
+function field(label, path, type='text', placeholder=''){
+  return `<label>${label}</label>${type==='textarea'
+    ? `<textarea data-path="${path}" placeholder="${placeholder}">${getPath(path)||''}</textarea>`
+    : `<input type="text" data-path="${path}" placeholder="${placeholder}" value="${(getPath(path)||'').replace(/"/g,'&quot;')}">`}`;
+}
+function getPath(path){
+  return path.split('.').reduce((o,k)=>{
+    const m = k.match(/^(\w+)\[(\d+)\]$/);
+    if(m) return (o||{})[m[1]] ? o[m[1]][parseInt(m[2])] : undefined;
+    return (o||{})[k];
+  }, state.content);
+}
+function setPath(path, value){
+  const parts = path.split('.');
+  let obj = state.content;
+  for(let i=0;i<parts.length-1;i++){
+    const m = parts[i].match(/^(\w+)\[(\d+)\]$/);
+    obj = m ? obj[m[1]][parseInt(m[2])] : obj[parts[i]];
+  }
+  const last = parts[parts.length-1];
+  const m = last.match(/^(\w+)\[(\d+)\]$/);
+  if(m) obj[m[1]][parseInt(m[2])] = value; else obj[last] = value;
+}
+
+function renderContentForms(){
+  let html = '';
+  const s = state.sections;
+
+  html += `<div class="card"><h3>Preheader</h3><p class="hint">Shows in the inbox preview line.</p>
+    ${field('Preheader text','preheader','text','e.g. Watch the session on demand')}</div>`;
+
+  if(s.banner){
+    html += `<div class="card"><h3>Banner</h3>
+      ${field('Image URL','banner.imageUrl')}
+      ${field('Link URL (optional)','banner.linkUrl','text','https://...')}
+    </div>`;
+  }
+
+  if(s.hero){
+    html += `<div class="card"><h3>Hero</h3>
+      <div class="grid2">${field('Eyebrow','hero.eyebrow')}${field('CTA button text','hero.ctaText')}</div>
+      ${field('Title — line 1','hero.h1')}
+      ${field('Title — line 2 (teal accent, optional)','hero.h2')}
+      ${field('Intro text','hero.body','textarea')}
+      ${field('CTA link','hero.ctaLink','text','https://...')}
+    </div>`;
+  }
+
+  if(s.simpleCopy){
+    html += `<div class="card"><h3>Simple copy</h3>
+      ${field('Heading (optional)','simpleCopy.heading')}
+      ${field('Body copy','simpleCopy.body','textarea')}
+    </div>`;
+  }
+
+  if(s.webinar){
+    const wc = state.webinarConfig;
+    html += `<div class="card"><h3>Webinar${wc.count>1?'s':''}</h3>`;
+    if(state.sectionHeadings.webinar.enabled){
+      html += field('Section heading','headings.webinar','text','e.g. Upcoming Webinars');
+    }
+    for(let i=0;i<wc.count;i++){
+      html += `<div class="repeat-item"><strong style="font-size:12px;">Webinar ${i+1}</strong><br><br>`;
+      if(wc.layout==='sidebyside'){
+        html += field('Date/time badge','webinarItems['+i+'].badge','text','e.g. Mar 17 | 9:30 AM CT');
+      } else {
+        html += field('Eyebrow tag','webinarItems['+i+'].badge','text','e.g. WEBINAR');
+      }
+      html += field('Title','webinarItems['+i+'].title');
+      html += field('Body copy','webinarItems['+i+'].body','textarea');
+      if(wc.layout==='sidebyside'){
+        html += `<div class="grid2">
+          ${field('Bullet 1','webinarItems['+i+'].bullets[0]')}
+          ${field('Bullet 2','webinarItems['+i+'].bullets[1]')}
+        </div><div class="grid2">
+          ${field('Bullet 3','webinarItems['+i+'].bullets[2]')}
+          ${field('Bullet 4 (optional)','webinarItems['+i+'].bullets[3]')}
+        </div>`;
+      }
+      html += `<div class="grid2">
+        ${field(wc.ctaStyle==='button'?'Button text':'Link text','webinarItems['+i+'].ctaText')}
+        ${field('Link URL','webinarItems['+i+'].ctaLink')}
+      </div></div>`;
+    }
+    html += `</div>`;
+  }
+
+  if(s.feature){
+    const fc = state.featureConfig;
+    if(fc.layout==='single'){
+      html += `<div class="card"><h3>Feature — single</h3>`;
+      if(state.sectionHeadings.feature.enabled) html += field('Section heading','headings.feature','text','e.g. Product Updates');
+      html += `<div class="grid2">${field('Eyebrow','featureSingle.eyebrow')}${field('Image URL','featureSingle.imageUrl')}</div>
+        ${field('Headline','featureSingle.headline')}
+        ${field('Body copy','featureSingle.body','textarea')}
+        <div class="grid2">${field('Info box 1 — title','featureSingle.boxes[0].title')}${field('Info box 1 — body','featureSingle.boxes[0].body')}</div>
+        <div class="grid2">${field('Info box 2 — title','featureSingle.boxes[1].title')}${field('Info box 2 — body','featureSingle.boxes[1].body')}</div>
+        <div class="grid2">${field('Info box 3 — title','featureSingle.boxes[2].title')}${field('Info box 3 — body','featureSingle.boxes[2].body')}</div>`;
+    } else if(fc.layout==='cards'){
+      const n = fc.count;
+      const cur = state.content.featureCards;
+      while(cur.length < n) cur.push({title:'',body:''});
+      if(cur.length > n) cur.length = n;
+      html += `<div class="card"><h3>Feature — card grid</h3>`;
+      if(state.sectionHeadings.feature.enabled) html += field('Section heading','headings.feature','text','e.g. Product Updates');
+      for(let i=0;i<n;i++){
+        html += `<div class="repeat-item">
+          ${field('Card '+(i+1)+' title','featureCards['+i+'].title')}
+          ${field('Card '+(i+1)+' body','featureCards['+i+'].body','textarea')}
+        </div>`;
+      }
+    } else if(fc.layout==='rows'){
+      const n = fc.count;
+      const cur = state.content.featureRows;
+      while(cur.length < n) cur.push({badge:'',headline:'',body:'',imageUrl:''});
+      if(cur.length > n) cur.length = n;
+      html += `<div class="card"><h3>Feature — image-left rows</h3>`;
+      if(state.sectionHeadings.feature.enabled) html += field('Section heading','headings.feature','text','e.g. Product Updates');
+      html += `<div id="rowsWrap"></div>`;
+    }
+    html += `<div class="grid2">${field(fc.ctaStyle==='button'?'CTA button text':'CTA link text','featureCta.text','text','e.g. Explore All Updates')}${field('CTA link URL','featureCta.link','text','https://...')}</div></div>`;
+  }
+
+  if(s.guide){
+    html += `<div class="card"><h3>Guide / resource</h3>`;
+    if(state.sectionHeadings.guide.enabled) html += field('Section heading','headings.guide','text','e.g. Worth Reading');
+    html += `<div class="grid2">${field('Eyebrow','guide.eyebrow')}<div>${field('Image URL','guide.imageUrl')}<p class="hint" style="margin:-10px 0 14px 0;">Tip: use a square image (e.g. 400×400px) — it displays at a fixed 160px width, so a square source keeps it consistent with other guide thumbnails.</p></div></div>
+      ${field('Title','guide.title')}
+      ${field('Body copy','guide.body','textarea')}
+      <div class="grid2">${field('CTA link text','guide.ctaText')}${field('CTA link URL','guide.ctaLink')}</div>
+    </div>`;
+  }
+
+  html += `<div class="card"><h3>Final CTA</h3>
+    <div class="grid2">${field('Eyebrow','finalCta.eyebrow')}${field('CTA button text','finalCta.ctaText')}</div>
+    ${field('Headline','finalCta.headline')}
+    ${field('Body copy','finalCta.body','textarea')}
+    ${field('CTA link','finalCta.ctaLink','text','https://...')}
+  </div>`;
+
+  document.getElementById('contentForms').innerHTML = html;
+  document.querySelectorAll('#contentForms [data-path]').forEach(el=>{
+    el.addEventListener('input', ()=>{ setPath(el.dataset.path, el.value); });
+  });
+
+  if(s.feature && state.featureConfig.layout==='rows'){
+    renderRows();
+  }
+}
+function renderRows(){
+  const wrap = document.getElementById('rowsWrap');
+  wrap.innerHTML = state.content.featureRows.map((r,i)=>`
+    <div class="repeat-item">
+      <strong style="font-size:12px;">Item ${i+1}</strong><br><br>
+      <div class="grid2">${field('Row '+(i+1)+' badge','featureRows['+i+'].badge')}${field('Image URL','featureRows['+i+'].imageUrl')}</div>
+      ${field('Headline','featureRows['+i+'].headline')}
+      ${field('Body copy','featureRows['+i+'].body','textarea')}
+    </div>`).join('');
+  wrap.querySelectorAll('[data-path]').forEach(el=>el.addEventListener('input', ()=>setPath(el.dataset.path, el.value)));
+}
+
+/* ============ HTML GENERATION ============ */
+function pillButton(bg, textColor, text, link, width, align){
+  align = align || 'center';
+  return `
+<!--[if mso]>
+<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${link}" style="height:48px;v-text-anchor:middle;width:${width}px;" arcsize="50%" strokecolor="${bg}" fillcolor="${bg}"><w:anchorlock/><center style="color:${textColor};font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:700;">${text}</center></v:roundrect>
+<![endif]-->
+<!--[if !mso]><!-->
+<table align="${align}" border="0" cellpadding="0" cellspacing="0" role="presentation" style="margin:${align==='center'?'0 auto':'0'};"><tbody><tr>
+<td bgcolor="${bg}" style="background:${bg};border-radius:999px;"><a href="${link}" style="display:inline-block;padding:14px 40px;font-size:16px;line-height:22px;font-weight:700;color:${textColor};text-decoration:none;border-radius:999px;background:${bg};font-family:Arial,Helvetica,sans-serif;">${text}</a></td>
+</tr></tbody></table>
+<!--<![endif]-->`;
+}
+function smallPillButton(bg, textColor, text, link){
+  return `
+<!--[if mso]>
+<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${link}" style="height:40px;v-text-anchor:middle;width:150px;" arcsize="50%" strokecolor="${bg}" fillcolor="${bg}"><w:anchorlock/><center style="color:${textColor};font-family:Arial, Helvetica, sans-serif;font-size:13px;font-weight:700;">${text}</center></v:roundrect>
+<![endif]-->
+<!--[if !mso]><!-->
+<table align="left" border="0" cellpadding="0" cellspacing="0" role="presentation"><tbody><tr>
+<td bgcolor="${bg}" style="background:${bg};border-radius:999px;"><a href="${link}" style="display:inline-block;padding:10px 24px;font-size:13px;line-height:18px;font-weight:700;color:${textColor};text-decoration:none;border-radius:999px;background:${bg};font-family:Arial,Helvetica,sans-serif;">${text}</a></td>
+</tr></tbody></table>
+<!--<![endif]-->`;
+}
+
+function logoBarBlock(){
+  return `<tr><td bgcolor="#ffffff" style="background:#fff;padding:20px 32px 16px 32px;"><a href="https://globallink.transperfect.com/" style="text-decoration:none;"><img alt="GlobalLink" src="https://info.transperfect.com/Globallink-logo" style="width:160px;height:auto;display:block;border:0;" width="160"> </a></td></tr>`;
+}
+function bannerBlock(){
+  const c = state.content.banner;
+  const img = `<img alt="" src="${c.imageUrl}" style="width:100% !important;height:auto !important;max-width:640px !important;display:block;border:0;" width="640">`;
+  return `<tr><td bgcolor="#ffffff" style="background:#fff;padding:0;line-height:0;font-size:0;">${c.linkUrl ? `<a href="${c.linkUrl}">${img}</a>` : img}</td></tr>`;
+}
+function heroBlock(){
+  const c = state.content.hero;
+  const hc = state.heroConfig;
+  return `<tr><td bgcolor="#003FC7" style="background:#003FC7;padding:40px 40px 40px 40px;color:#ffffff;">
+<p style="margin:0 0 16px 0;font-size:11px;font-weight:700;color:#ffffff;letter-spacing:2px;text-transform:uppercase;text-align:${hc.titleAlign};font-family:Arial,Helvetica,sans-serif;">${c.eyebrow}</p>
+<h1 style="margin:0 0 18px 0;font-size:28px;line-height:36px;font-weight:700;color:#ffffff;text-align:${hc.titleAlign};font-family:Arial,Helvetica,sans-serif;">${c.h1}${c.h2?`<br><span style="color:#3bbfb5;">${c.h2}</span>`:''}</h1>
+<p style="margin:0 0 20px 0;font-size:15px;line-height:24px;color:#ffffff;text-align:${hc.introAlign};font-family:Arial,Helvetica,sans-serif;">${c.body}</p>
+${pillButton('#ffffff','#003FC7',c.ctaText,c.ctaLink,220,hc.ctaAlign)}
+</td></tr>`;
+}
+function simpleCopyBlock(){
+  const c = state.content.simpleCopy;
+  return `<tr><td bgcolor="#ffffff" style="background:#fff;padding:32px 40px;border-top:1px solid #e5e7eb;">
+${c.heading ? `<h2 style="margin:0 0 12px 0;font-size:20px;line-height:28px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${c.heading}</h2>` : ''}
+<p style="margin:0;font-size:14px;line-height:22px;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${c.body}</p>
+</td></tr>`;
+}
+function sectionHeadingHtml(key){
+  const cfg = state.sectionHeadings[key];
+  const text = state.content.headings[key];
+  if(cfg && cfg.enabled && text){
+    return `<h2 style="margin:0 0 18px 0;font-size:20px;line-height:28px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${text}</h2>`;
+  }
+  return '';
+}
+function webinarCta(item){
+  const wc = state.webinarConfig;
+  if(wc.ctaStyle==='button') return smallPillButton('#ff6600','#ffffff',item.ctaText,item.ctaLink);
+  return `<a href="${item.ctaLink}" style="font-size:13px;font-weight:700;color:#ff6600;text-decoration:none;font-family:Arial,Helvetica,sans-serif;">${item.ctaText} &#8594;</a>`;
+}
+function webinarBlock(){
+  const wc = state.webinarConfig;
+  const items = state.content.webinarItems.slice(0, wc.count);
+  const heading = sectionHeadingHtml('webinar');
+
+  if(wc.layout==='vertical'){
+    const rows = items.map((it,i)=>`
+      <tr><td style="padding-bottom:${i<items.length-1?'28px':'0'};${i>0?'border-top:1px solid #e5e7eb;padding-top:24px;':''}">
+      <span style="font-size:11px;font-weight:700;color:#003FC7;letter-spacing:.06em;text-transform:uppercase;font-family:Arial,Helvetica,sans-serif;">${it.badge}</span>
+      <h3 style="margin:8px 0 10px 0;font-size:19px;line-height:26px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${it.title}</h3>
+      <p style="margin:0 0 14px 0;font-size:14px;line-height:22px;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${it.body}</p>
+      ${webinarCta(it)}
+      </td></tr>`).join('');
+    return `<tr><td bgcolor="#ffffff" style="background:#fff;padding:36px 40px;border-top:1px solid #e5e7eb;">
+    ${heading}
+    <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>${rows}</tbody></table>
+    </td></tr>`;
+  }
+
+  // side-by-side, 2 per row — plain eyebrow text, no pill
+  const pairs = [];
+  for(let i=0;i<items.length;i+=2) pairs.push(items.slice(i,i+2));
+  const rowsHtml = pairs.map(pair=>`
+    <tr>${pair.map(it=>`
+      <td width="50%" class="box-stack" style="padding:0 8px 16px 8px;" valign="top">
+      <table border="0" cellpadding="0" cellspacing="0" style="background:#f2f2f2;border-radius:10px;" width="100%"><tbody><tr>
+      <td style="padding:20px;">
+      <span style="font-size:11px;font-weight:700;color:#003FC7;letter-spacing:.06em;text-transform:uppercase;font-family:Arial,Helvetica,sans-serif;">${it.badge}</span>
+      <p style="margin:10px 0 8px 0;font-size:16px;line-height:22px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${it.title}</p>
+      <p style="margin:0 0 10px 0;font-size:13px;line-height:20px;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${it.body}</p>
+      <ul style="margin:0 0 16px 0;padding-left:18px;">
+        ${it.bullets.filter(b=>b).map(b=>`<li style="font-size:12.5px;line-height:19px;color:#03002c;font-family:Arial,Helvetica,sans-serif;margin-bottom:4px;">${b}</li>`).join('')}
+      </ul>
+      ${webinarCta(it)}
+      </td></tr></tbody></table></td>`).join('')}
+    </tr>`).join('');
+  return `<tr><td bgcolor="#ffffff" style="background:#fff;padding:36px 40px;border-top:1px solid #e5e7eb;">
+  ${heading}
+  <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>${rowsHtml}</tbody></table>
+  </td></tr>`;
+}
+
+function featureCtaRow(){
+  const c = state.content.featureCta;
+  const fc = state.featureConfig;
+  if(fc.ctaStyle==='button'){
+    return `<tr><td style="padding-top:6px;">${pillButton('#ff6600','#ffffff',c.text,c.link,220,'left')}</td></tr>`;
+  }
+  return `<tr><td style="padding-top:6px;"><a href="${c.link}" style="font-size:13px;font-weight:700;color:#ff6600;text-decoration:none;font-family:Arial,Helvetica,sans-serif;">${c.text} &#8594;</a></td></tr>`;
+}
+function featureBlock(){
+  const c = state.content;
+  const fc = state.featureConfig;
+  const heading = sectionHeadingHtml('feature');
+  if(fc.layout==='single'){
+    const boxes = c.featureSingle.boxes.map(b=>`
+      <td class="box-stack" style="padding:0 5px;" valign="top" width="31%">
+      <table border="0" cellpadding="0" cellspacing="0" style="background:#e0e8f5;border-radius:10px;" width="100%"><tbody><tr>
+      <td style="padding:16px;vertical-align:top;">
+      <p style="margin:0 0 6px 0;font-size:13px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${b.title}</p>
+      <p style="margin:0;font-size:12px;line-height:18px;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${b.body}</p>
+      </td></tr></tbody></table></td>`).join('');
+    return `<tr><td bgcolor="#ffffff" style="background:#fff;padding:36px 40px 36px 40px;border-top:1px solid #e5e7eb;">
+    ${heading}
+    <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>
+    <tr><td style="padding-bottom:10px;"><span style="font-size:10px;font-weight:700;color:#3bbfb5;letter-spacing:0.08em;text-transform:uppercase;font-family:Arial,Helvetica,sans-serif;">${c.featureSingle.eyebrow}</span></td></tr>
+    <tr><td style="padding-bottom:10px;"><h2 style="margin:0;font-size:22px;line-height:30px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${c.featureSingle.headline}</h2></td></tr>
+    <tr><td style="padding-bottom:20px;line-height:0;font-size:0;"><img alt="" src="${c.featureSingle.imageUrl}" style="width:100%;max-width:560px;height:auto;border-radius:10px;display:block;border:0;" width="560"></td></tr>
+    <tr><td style="padding-bottom:24px;"><p style="margin:0;font-size:14px;line-height:22px;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${c.featureSingle.body}</p></td></tr>
+    <tr><td style="padding-bottom:4px;"><table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody><tr>${boxes}</tr></tbody></table></td></tr>
+    ${featureCtaRow()}
+    </tbody></table></td></tr>`;
+  } else if(fc.layout==='cards'){
+    const cards = c.featureCards.slice(0,fc.count);
+    const rows = [];
+    for(let i=0;i<cards.length;i+=2) rows.push(cards.slice(i,i+2));
+    const rowsHtml = rows.map(pair=>`<tr>${pair.map(card=>`
+      <td width="50%" class="box-stack" style="padding:0 8px 16px 8px;" valign="top">
+      <table border="0" cellpadding="0" cellspacing="0" style="background:#f2f2f2;border-radius:10px;" width="100%"><tbody><tr>
+      <td style="padding:20px;">
+      <p style="margin:0 0 8px 0;font-size:15px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${card.title}</p>
+      <p style="margin:0;font-size:13px;line-height:20px;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${card.body}</p>
+      </td></tr></tbody></table></td>`).join('')}</tr>`).join('');
+    return `<tr><td bgcolor="#ffffff" style="background:#fff;padding:36px 40px;border-top:1px solid #e5e7eb;">
+    ${heading}
+    <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>${rowsHtml}${featureCtaRow()}</tbody></table></td></tr>`;
+  } else if(fc.layout==='rows'){
+    const rowsHtml = c.featureRows.map(r=>`
+      <tr><td style="padding-bottom:24px;">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody><tr>
+      <td class="stack" style="padding-right:20px;" valign="top" width="140"><img alt="" src="${r.imageUrl}" style="width:140px;height:auto;border-radius:8px;display:block;border:0;" width="140"></td>
+      <td class="stack-pad" valign="top">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>
+      <tr><td style="padding-bottom:8px;"><span style="font-size:10px;font-weight:700;color:#3bbfb5;letter-spacing:0.08em;text-transform:uppercase;font-family:Arial,Helvetica,sans-serif;">${r.badge}</span></td></tr>
+      <tr><td style="padding-bottom:6px;"><p style="margin:0;font-size:16px;line-height:22px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${r.headline}</p></td></tr>
+      <tr><td><p style="margin:0;font-size:13px;line-height:20px;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${r.body}</p></td></tr>
+      </tbody></table></td></tr></tbody></table></td></tr>`).join('');
+    return `<tr><td bgcolor="#ffffff" style="background:#fff;padding:36px 40px 12px 40px;border-top:1px solid #e5e7eb;">
+    ${heading}
+    <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>${rowsHtml}</tbody></table>
+    <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>${featureCtaRow()}</tbody></table></td></tr>`;
+  }
+  return '';
+}
+function guideBlock(){
+  const c = state.content.guide;
+  const heading = sectionHeadingHtml('guide');
+  return `<tr><td bgcolor="#f2f2f2" style="background:#f2f2f2;padding:32px 40px;border-top:1px solid #e5e7eb;">
+  ${heading}
+  <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody><tr>
+  <td class="stack" style="padding-right:28px;" valign="top" width="180"><a href="${c.ctaLink}"><img alt="" src="${c.imageUrl}" style="width:160px;height:auto;border-radius:8px;display:block;border:0;" width="160"></a></td>
+  <td class="stack-pad" valign="top">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>
+  <tr><td style="padding-bottom:10px;"><span style="font-size:10px;font-weight:700;color:#3bbfb5;letter-spacing:0.08em;text-transform:uppercase;font-family:Arial,Helvetica,sans-serif;">${c.eyebrow}</span></td></tr>
+  <tr><td style="padding-bottom:8px;"><p style="margin:0;font-size:16px;line-height:22px;font-weight:700;color:#03002c;font-family:Arial,Helvetica,sans-serif;"><em>${c.title}</em></p></td></tr>
+  <tr><td style="padding-bottom:16px;"><p style="margin:0;font-size:14px;line-height:22px;color:#03002c;font-family:Arial,Helvetica,sans-serif;">${c.body}</p></td></tr>
+  <tr><td><a href="${c.ctaLink}" style="font-size:13px;font-weight:700;color:#ff6600;text-decoration:none;font-family:Arial,Helvetica,sans-serif;">${c.ctaText} &#8594;</a></td></tr>
+  </tbody></table></td></tr></tbody></table></td></tr>`;
+}
+function finalCtaBlock(){
+  const c = state.content.finalCta;
+  return `<tr><td bgcolor="#424061" style="background:#424061;padding:44px 40px;color:#ffffff;">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody>
+  <tr><td align="center" style="padding-bottom:6px;"><p style="margin:0;font-size:11px;font-weight:700;color:#ffffff;letter-spacing:2px;text-transform:uppercase;font-family:Arial,Helvetica,sans-serif;">${c.eyebrow}</p></td></tr>
+  <tr><td align="center" style="padding-bottom:12px;"><h2 style="margin:0;font-size:24px;line-height:32px;font-weight:700;color:#ffffff;font-family:Arial,Helvetica,sans-serif;">${c.headline}</h2></td></tr>
+  <tr><td align="center" style="padding-bottom:28px;"><p style="margin:0;font-size:15px;line-height:23px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;">${c.body}</p></td></tr>
+  <tr><td align="center">${pillButton('#ff6600','#ffffff',c.ctaText,c.ctaLink,240,'center')}</td></tr>
+  </tbody></table></td></tr>`;
+}
+function footerBlock(){
+  return `<tr style="background-color:#03002c;"><td>
+  <table border="0" cellpadding="0" cellspacing="0" style="padding-top:25px;padding-bottom:0;background-color:#03002c;border-collapse:collapse;" width="100%"><tbody><tr><td style="padding:30px 34px;border-collapse:collapse;">
+  <table border="0" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tbody><tr>
+  <td style="padding-right:10px;" width="40"><a href="https://www.instagram.com/transperfectgram/" target="_blank"><img alt="Instagram" class="footer-icon" height="40" src="https://info.transperfect.com/GL-instagram" width="40"></a></td>
+  <td style="padding-right:10px;" width="40"><a href="https://www.linkedin.com/company/globallink-tms/?viewAsMember=true" target="_blank"><img alt="LinkedIn" class="footer-icon" height="40" src="https://info.transperfect.com/GL-linkedin" width="40"></a></td>
+  <td style="padding-right:10px;" width="40"><a href="https://www.facebook.com/TransPerfect/" target="_blank"><img alt="Facebook" class="footer-icon" height="40" src="https://info.transperfect.com/GL-facebook" width="40"></a></td>
+  </tr></tbody></table></td></tr></tbody></table>
+  <table border="0" cellpadding="0" cellspacing="0" style="background-color:#03002c;color:#FFFFFF;" width="100%"><tbody><tr>
+  <td style="padding-left:34px;padding-right:35px;padding-bottom:10px;color:#FFFFFF;">
+  <p class="footer-text" style="margin:0;color:#FFFFFF;line-height:16px;">Which kind of communication would you like to receive from GlobalLink? Set your <u><a class="footer-link" href="{{{EmailPreferenceCenter_1005}}}" style="text-decoration:underline;color:#ffffff;" target="_blank">email preferences</a></u> or unsubscribe <u><a class="footer-link" href="{{Unsubscribe}}" style="color:#FFFFFF;text-decoration:underline;">here</a></u>.</p>
+  </td></tr></tbody></table>
+  <table border="0" cellpadding="0" cellspacing="0" style="background-color:#03002c;color:#FFFFFF;" width="100%"><tbody><tr>
+  <td style="padding:0 34px 20px 34px;"><p class="footer-text" style="margin:0;color:#FFFFFF;font-size:14px;line-height:16px;">© {{Current_Year}} <a class="link-reset" href="https://info.transperfect.com/home-page-visit" style="color:#FFFFFF!important;text-decoration:none!important;" title="GlobalLink"><span style="color:#FFFFFF;">GlobalLink</span></a>. All rights reserved.</p></td>
+  <td align="right" style="padding-bottom:30px;padding-right:30px;"><a href="https://globallink.transperfect.com/" style="text-decoration:none;color:#FFFFFF;" target="_blank"><img alt="GlobalLink" src="https://info.transperfect.com/gl-logo-white2" style="border:0;height:auto;display:block;" width="220"></a></td>
+  </tr></tbody></table>
+  <table cellpadding="0" cellspacing="0" style="background-color:#03002c;" width="100%"><tbody><tr><td style="font-size:0;line-height:0;height:30px;">&nbsp;</td></tr></tbody></table>
+  </td></tr>`;
+}
+
+function generateHTML(){
+  const s = state.sections;
+  const c = state.content;
+  let body = '';
+  if(s.logoBar) body += logoBarBlock();
+  if(s.banner) body += bannerBlock();
+  if(s.hero) body += heroBlock();
+  if(s.simpleCopy) body += simpleCopyBlock();
+  if(s.webinar) body += webinarBlock();
+  if(s.feature) body += featureBlock();
+  if(s.guide) body += guideBlock();
+  body += finalCtaBlock();
+  body += footerBlock();
+
+  return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<!--[if !mso]><!--><meta http-equiv="X-UA-Compatible" content="IE=edge"/><!--<![endif]-->
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta name="x-apple-disable-message-reformatting">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>{{Subject}}</title>
+<style type="text/css">
+img{border:0;outline:0;text-decoration:none;-ms-interpolation-mode:bicubic;display:block;}
+body{margin:0!important;padding:0!important;background-color:#e8edf2;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:18px;color:#03002c;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}
+p,li,a,td,div,h1,h2,h3,h4{font-family:Arial,Helvetica,sans-serif;}
+a{text-decoration:none;color:#03002c;}
+a.link-reset,a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font:inherit!important;border:0!important;}
+.outer{width:640px!important;max-width:640px!important;margin:0 auto!important;}
+.footer-link{font-size:14px;line-height:18px;text-decoration:underline;font-weight:400;color:#FFFFFF;}
+.footer-text{font-size:14px;line-height:16px;font-weight:400;color:#FFFFFF;}
+img.footer-icon{display:block;width:40px!important;height:40px!important;border:0;outline:none;text-decoration:none;}
+@media screen and (max-width:640px){
+.outer{width:100%!important;}
+.stack{display:block!important;width:100%!important;padding-right:0!important;padding-bottom:0!important;}
+.stack-pad{display:block!important;width:100%!important;padding-left:0!important;padding-right:0!important;padding-top:16px!important;}
+.box-stack{display:block!important;width:100%!important;padding-left:0!important;padding-right:0!important;padding-bottom:10px!important;}
+}
+</style>
+<!--[if mso]><style>body,p,li,a,h1,h2,h3,h4,table,td,div{font-family:Arial,Helvetica,sans-serif!important;}</style><![endif]-->
+<style>.section-footer .footer-text a{color:#FFFFFF!important;text-decoration:none!important;}</style>
+</head>
+<body style="margin:0;padding:0;background-color:#e8edf2;">
+<center>
+<table align="center" border="0" cellpadding="0" cellspacing="0" style="background-color:#e8edf2;" width="100%"><tbody><tr><td align="center"><center>
+<!--[if (mso)|(IE)]><table cellpadding="0" cellspacing="0" border="0" width="640"><tr><td><![endif]-->
+<table align="center" border="0" cellpadding="0" cellspacing="0" class="outer" style="width:640px;max-width:640px;margin:0 auto;"><tbody>
+<tr><td bgcolor="#ffffff" style="background:#fff;border-bottom:1px solid #dde3eb;">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"><tbody><tr>
+<td style="padding:8px 24px;font-size:10px;color:#9ca3af;line-height:14px;width:65%;" width="65%"><span style="color:#ffffff;">${c.preheader}</span></td>
+<td style="padding:8px 24px 8px 0;font-size:10px;text-align:right;width:35%;" width="35%"><a href="{{View_Online}}" style="color:#9ca3af;text-decoration:none;font-size:10px;">View in browser</a></td>
+</tr></tbody></table></td></tr>
+${body}
+</tbody></table>
+<!--[if (mso)|(IE)]></td></tr></table><![endif]--></center></td></tr></tbody></table>
+</center>
+</body>
+</html>`;
+}
+
+function renderExport(){
+  const html = generateHTML();
+  document.getElementById('htmlOut').value = html;
+  document.getElementById('previewFrame').srcdoc = html;
+}
+
+/* ============ NAV ============ */
+function render(){
+  document.querySelectorAll('.panel section').forEach(sec=>sec.classList.toggle('active', parseInt(sec.dataset.step)===state.step));
+  document.getElementById('stepTitle').textContent = steps[state.step].title;
+  document.getElementById('stepDesc').textContent = steps[state.step].desc;
+  renderStepList();
+  if(state.step===0) renderVerticalTiles();
+  if(state.step===1) renderEmailTypeTiles();
+  if(state.step===2) renderSectionAccordion();
+  if(state.step===3) renderContentForms();
+  if(state.step===4) renderExport();
+  document.getElementById('backBtn').disabled = state.step===0;
+  document.getElementById('nextBtn').style.display = state.step===steps.length-1 ? 'none' : 'block';
+}
+document.getElementById('backBtn').addEventListener('click', ()=>{ if(state.step>0){ state.step--; render(); } });
+document.getElementById('nextBtn').addEventListener('click', ()=>{
+  if(state.step===1 && !state.emailType){ state.emailType='newsletter'; }
+  if(state.step<steps.length-1){ state.step++; render(); }
+});
+document.getElementById('copyBtn').addEventListener('click', ()=>{
+  const ta = document.getElementById('htmlOut');
+  ta.select(); document.execCommand('copy');
+  const btn = document.getElementById('copyBtn');
+  btn.textContent = 'Copied!'; btn.classList.add('copied');
+  setTimeout(()=>{ btn.textContent='Copy HTML'; btn.classList.remove('copied'); }, 1500);
+});
+
+/* ============ SAMPLE / LOREM IPSUM FILL ============ */
+const SAMPLE_LINK = 'https://globallink.transperfect.com/';
+const SAMPLE_IMG = (w,h,label)=>{
+  const fontSize = Math.round(Math.min(w,h)/8);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="#e0e8f5"/><text x="50%" y="50%" font-family="Arial, Helvetica, sans-serif" font-size="${fontSize}" font-weight="700" fill="#003FC7" text-anchor="middle" dominant-baseline="middle">${label}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+const LOREM_SHORT = 'Lorem ipsum dolor sit amet';
+const LOREM_TITLE = 'Lorem Ipsum Dolor Sit Amet Consectetur';
+const LOREM_BODY = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.';
+const LOREM_BULLET = 'Lorem ipsum dolor sit amet consectetur';
+
+function fillSampleContent(){
+  const c = state.content;
+  c.preheader = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
+
+  c.banner.imageUrl = SAMPLE_IMG(640,220,'Banner');
+  c.banner.linkUrl = SAMPLE_LINK;
+
+  c.hero.eyebrow = 'LOREM IPSUM';
+  c.hero.h1 = LOREM_TITLE;
+  c.hero.h2 = 'Dolor Sit Amet.';
+  c.hero.body = LOREM_BODY;
+  c.hero.ctaText = 'Learn More';
+  c.hero.ctaLink = SAMPLE_LINK;
+
+  c.simpleCopy.heading = LOREM_SHORT;
+  c.simpleCopy.body = LOREM_BODY;
+
+  c.headings.webinar = 'Upcoming Webinars';
+  c.headings.feature = 'Product Updates';
+  c.headings.guide = 'Worth Reading';
+
+  const n = state.webinarConfig.count;
+  c.webinarItems = [];
+  for(let i=0;i<n;i++){
+    c.webinarItems.push({
+      badge: state.webinarConfig.layout==='sidebyside' ? 'Mar 17 | 9:30 AM CT' : 'WEBINAR',
+      title: LOREM_TITLE,
+      body: LOREM_BODY,
+      bullets: [LOREM_BULLET, LOREM_BULLET, LOREM_BULLET, LOREM_BULLET],
+      ctaText: state.webinarConfig.ctaStyle==='button' ? 'Register Now' : 'Watch the Recording',
+      ctaLink: SAMPLE_LINK
+    });
+  }
+
+  c.featureSingle.eyebrow = 'LOREM IPSUM';
+  c.featureSingle.headline = LOREM_TITLE;
+  c.featureSingle.imageUrl = SAMPLE_IMG(560,280,'Feature');
+  c.featureSingle.body = LOREM_BODY;
+  c.featureSingle.boxes = [0,1,2].map(()=>({title:LOREM_SHORT, body:LOREM_BODY}));
+
+  c.featureCta.text = state.featureConfig.ctaStyle==='button' ? 'Explore All Updates' : 'Explore More';
+  c.featureCta.link = SAMPLE_LINK;
+
+  const fCount = state.featureConfig.count;
+  c.featureCards = [];
+  for(let i=0;i<fCount;i++){
+    c.featureCards.push({title:LOREM_SHORT, body:LOREM_BODY});
+  }
+  c.featureRows = [];
+  for(let i=0;i<fCount;i++){
+    c.featureRows.push({badge:'LOREM IPSUM', headline:LOREM_TITLE, body:LOREM_BODY,
+      imageUrl: SAMPLE_IMG(140,140,'Image')});
+  }
+
+  c.guide.eyebrow = 'Worth Reading';
+  c.guide.title = LOREM_TITLE;
+  c.guide.body = LOREM_BODY;
+  c.guide.imageUrl = SAMPLE_IMG(400,400,'Guide');
+  c.guide.ctaText = 'Download the guide';
+  c.guide.ctaLink = SAMPLE_LINK;
+
+  c.finalCta.eyebrow = 'Get Started';
+  c.finalCta.headline = LOREM_TITLE;
+  c.finalCta.body = LOREM_BODY;
+  c.finalCta.ctaText = 'Request a Demo';
+  c.finalCta.ctaLink = SAMPLE_LINK;
+}
+
+document.getElementById('sampleBtn').addEventListener('click', ()=>{
+  fillSampleContent();
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
